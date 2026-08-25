@@ -108,6 +108,24 @@ async function refreshCounters() {
   }
 }
 
+// Bring the Ghostty window running herdr to the front (macOS Accessibility).
+function focusHerdr() {
+  const script = `tell application "System Events"
+  tell process "Ghostty"
+    set frontmost to true
+    repeat with w in windows
+      if title of w contains "herdr" then
+        perform action "AXRaise" of w
+        exit repeat
+      end if
+    end repeat
+  end tell
+end tell`;
+  execFile("/usr/bin/osascript", ["-e", script], { timeout: 5000 }, (err) => {
+    if (err) logEvent({ event: "focus-herdr-error", error: String(err) });
+  });
+}
+
 // ---------------------------------------------------------------- latency
 
 function pingOnce(target) {
@@ -186,9 +204,12 @@ ws.on("message", (raw) => {
       v.settings = payload.settings || {};
       if (v.act === ACTION_LATENCY) startPinger(context); // restart with new target
     }
-  } else if (event === "keyUp" || event === "keyDown") {
+  } else if (event === "keyUp") {
     const v = visible.get(context);
-    if (v && v.act !== ACTION_LATENCY) refreshCounters();
+    if (v && (v.act === ACTION_COUNTER || v.act === ACTION_WAITING)) {
+      focusHerdr();
+      refreshCounters();
+    }
   }
 });
 
