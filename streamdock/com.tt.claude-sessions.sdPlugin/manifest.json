@@ -1,0 +1,69 @@
+{
+	"Name": "Claude Sessions",
+	"Version": "0.2.0",
+	"Author": "tt",
+	"Description": "Shows how many local Claude Code sessions are actively working (herdr agent states + transcript activity).",
+	"SDKVersion": 1,
+	"CodePathMac": "plugin/index.js",
+	"Icon": "static/category.svg",
+	"Category": "Claude Sessions",
+	"CategoryIcon": "static/category.svg",
+	"URL": "https://github.com/MiraboxSpace/StreamDock-Plugin-SDK",
+	"OS": [
+		{
+			"Platform": "mac",
+			"MinimumVersion": "10.11"
+		}
+	],
+	"Software": {
+		"MinimumVersion": "2.9"
+	},
+	"Nodejs": {
+		"Version": "20"
+	},
+	"Actions": [
+		{
+			"UUID": "com.tt.claude-sessions.counter",
+			"Name": "Active Sessions",
+			"Tooltip": "Number of Claude Code sessions actively working; red when one is blocked on input.",
+			"Icon": "static/icon.svg",
+			"Controllers": ["Keypad"],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "static/key.svg",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"UUID": "com.tt.claude-sessions.latency",
+			"Name": "Ping Latency",
+			"Tooltip": "Average ping latency to a configured IP over the last 15 seconds.",
+			"Icon": "static/icon-latency.svg",
+			"Controllers": ["Keypad"],
+			"SupportedInMultiActions": false,
+			"PropertyInspectorPath": "pi/latency.html",
+			"States": [
+				{
+					"Image": "static/key-latency.svg",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"UUID": "com.tt.claude-sessions.waiting",
+			"Name": "Waiting for Input",
+			"Tooltip": "Number of Claude agents blocked on a permission prompt or question — waiting for you.",
+			"Icon": "static/icon-waiting.svg",
+			"Controllers": ["Keypad"],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "static/key-waiting.svg",
+					"TitleAlignment": "middle"
+				}
+			]
+		}
+	]
+}

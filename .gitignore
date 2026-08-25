@@ -1,0 +1,5 @@
+node_modules/
+com.tt.claude-sessions.sdPlugin/bin/
+*.streamDeckPlugin
+streamdock/**/log/
+.DS_Store

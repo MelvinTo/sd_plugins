@@ -1,0 +1,7 @@
+{
+	"name": "claude-sessions-streamdock",
+	"private": true,
+	"dependencies": {
+		"ws": "^8.18.0"
+	}
+}

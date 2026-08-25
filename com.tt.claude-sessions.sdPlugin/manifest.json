@@ -1,0 +1,57 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"Name": "Claude Sessions",
+	"Version": "0.1.0.0",
+	"Author": "tt",
+	"Description": "Shows how many local Claude Code sessions are actively working (herdr agent states + transcript activity).",
+	"UUID": "com.tt.claude-sessions",
+	"Icon": "imgs/plugin/icon",
+	"SDKVersion": 2,
+	"Software": {
+		"MinimumVersion": "6.5"
+	},
+	"OS": [
+		{
+			"Platform": "mac",
+			"MinimumVersion": "12"
+		}
+	],
+	"Category": "Claude Sessions",
+	"CodePath": "bin/plugin.mjs",
+	"Nodejs": {
+		"Version": "20",
+		"Debug": "disabled"
+	},
+	"Actions": [
+		{
+			"UUID": "com.tt.claude-sessions.counter",
+			"Name": "Active Sessions",
+			"Tooltip": "Number of Claude Code sessions actively working; red when one is blocked on input.",
+			"Icon": "imgs/actions/counter/icon",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/actions/counter/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"UUID": "com.tt.claude-sessions.waiting",
+			"Name": "Waiting for Input",
+			"Tooltip": "Number of Claude agents blocked on a permission prompt or question — waiting for you.",
+			"Icon": "imgs/actions/counter/icon",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/actions/counter/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		}
+	]
+}
