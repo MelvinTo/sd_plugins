@@ -3,7 +3,9 @@
  *   .counter — number of Claude Code sessions actively working
  *   .waiting — number of agents blocked on a permission prompt / question
  *   .latency — avg ping latency to a configured IP over the last 15 seconds
+ *   .quota   — % of the weekly (7-day) Claude subscription quota used
  */
+const os = require("node:os");
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
@@ -13,11 +15,16 @@ const { collectCounts } = require("./counts.cjs");
 const ACTION_COUNTER = "com.tt.claude-sessions.counter";
 const ACTION_WAITING = "com.tt.claude-sessions.waiting";
 const ACTION_LATENCY = "com.tt.claude-sessions.latency";
+const ACTION_QUOTA = "com.tt.claude-sessions.quota";
 
 const POLL_MS = 4000;        // counter/waiting refresh
 const PING_INTERVAL_MS = 1000;
 const PING_WINDOW_MS = 15_000;
 const DEFAULT_TARGET = "1.1.1.1";
+const QUOTA_POLL_MS = 30_000;
+// Written by ~/.claude/hooks/rate-limits-statusline.sh on every status-line render.
+const QUOTA_FILE = path.join(os.homedir(), ".claude", "rate-limits.json");
+const QUOTA_STALE_MS = 6 * 60 * 60 * 1000; // no Claude Code activity for 6h → show as stale
 
 const logFile = path.join(__dirname, "log", "claude-sessions.ndjson");
 fs.mkdirSync(path.dirname(logFile), { recursive: true });
@@ -51,13 +58,17 @@ function send(obj) {
 
 // ---------------------------------------------------------------- rendering
 
-function renderKey(digit, sub, color, digitColor = "#f5f0ea") {
+function renderKey(digit, sub, color, digitColor = "#f5f0ea", unit = "") {
   const digitStr = String(digit);
   const size = digitStr.length <= 2 ? 96 : digitStr.length === 3 ? 72 : 56;
+  // A trailing unit (e.g. "%") is drawn at ~45% size, baseline-aligned after the number.
+  const unitSvg = unit
+    ? `<tspan font-size="${Math.round(size * 0.45)}" font-weight="600" fill="${color}">${unit}</tspan>`
+    : "";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144">
   <rect width="144" height="144" rx="24" fill="#1a1a1e"/>
   <text x="72" y="102" text-anchor="middle" font-family="Helvetica,Arial,sans-serif"
-        font-size="${size}" font-weight="700" fill="${digitColor}">${digitStr}</text>
+        font-size="${size}" font-weight="700" fill="${digitColor}">${digitStr}${unitSvg}</text>
   <text x="72" y="132" text-anchor="middle" font-family="Helvetica,Arial,sans-serif"
         font-size="18" fill="${color}">${sub}</text>
 </svg>`;
@@ -65,10 +76,11 @@ function renderKey(digit, sub, color, digitColor = "#f5f0ea") {
 }
 
 function counterImage({ working, blocked }) {
+  // Any blocked task takes over the key: show the blocked count in red.
+  if (blocked > 0) return renderKey(blocked, "blocked", "#e5484d", "#e5484d");
   const busy = working > 0;
-  const color = blocked > 0 ? "#e5484d" : busy ? "#46a758" : "#5a5a5a";
-  const sub = blocked > 0 ? `${blocked} blocked` : busy ? "working" : "idle";
-  return renderKey(working, sub, color);
+  const color = busy ? "#46a758" : "#5a5a5a";
+  return renderKey(working, busy ? "working" : "idle", color);
 }
 
 function waitingImage({ blocked }) {
@@ -89,10 +101,54 @@ function latencyImage(samples, target) {
   return renderKey(digit, sub, color);
 }
 
+function quotaImage(q) {
+  if (!q) return renderKey("—", "weekly · no data", "#5a5a5a", "#8a8a8a");
+  const pct = Math.round(q.used);
+  const color = pct >= 90 ? "#e5484d" : pct >= 70 ? "#f5a623" : "#46a758";
+  let sub = "weekly";
+  if (q.resetsAt) {
+    const left = q.resetsAt - Date.now();
+    if (left > 0) {
+      const h = Math.round(left / 3.6e6);
+      sub += h >= 48 ? ` · ${Math.round(h / 24)}d left` : ` · ${h}h left`;
+    }
+  }
+  if (q.stale) sub += " · stale";
+  return renderKey(pct, sub, q.stale ? "#8a8a8a" : color, q.stale ? "#8a8a8a" : "#f5f0ea", "%");
+}
+
+// ---------------------------------------------------------------- quota
+
+function readQuota() {
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(QUOTA_FILE, "utf8"));
+  } catch {
+    return null;
+  }
+  const w = raw.rate_limits && raw.rate_limits.seven_day;
+  if (!w || w.used_percentage == null) return null;
+  let resetsAt = Number(w.resets_at) || 0;
+  if (resetsAt && resetsAt < 1e12) resetsAt *= 1000; // seconds → ms
+  const updatedAt = (Number(raw.updated_at) || 0) * 1000;
+  return { used: Number(w.used_percentage), resetsAt, stale: Date.now() - updatedAt > QUOTA_STALE_MS };
+}
+
+let quotaTimer;
+function refreshQuota() {
+  const targets = [...visible].filter(([, v]) => v.act === ACTION_QUOTA);
+  if (!targets.length) return;
+  const image = quotaImage(readQuota());
+  for (const [context] of targets) {
+    send({ event: "setImage", context, payload: { image, target: 0 } });
+    send({ event: "setTitle", context, payload: { title: "", target: 0 } });
+  }
+}
+
 // ---------------------------------------------------------------- counters
 
 async function refreshCounters() {
-  const targets = [...visible].filter(([, v]) => v.act !== ACTION_LATENCY);
+  const targets = [...visible].filter(([, v]) => v.act === ACTION_COUNTER || v.act === ACTION_WAITING);
   if (!targets.length) return;
   let counts;
   try {
@@ -186,6 +242,9 @@ ws.on("message", (raw) => {
     visible.set(context, { act: action, settings: payload.settings || {} });
     if (action === ACTION_LATENCY) {
       startPinger(context);
+    } else if (action === ACTION_QUOTA) {
+      if (!quotaTimer) quotaTimer = setInterval(refreshQuota, QUOTA_POLL_MS);
+      refreshQuota();
     } else {
       if (!timer) timer = setInterval(refreshCounters, POLL_MS);
       refreshCounters();
@@ -193,10 +252,15 @@ ws.on("message", (raw) => {
   } else if (event === "willDisappear") {
     visible.delete(context);
     stopPinger(context);
-    const counterKeys = [...visible.values()].some((v) => v.act !== ACTION_LATENCY);
+    const counterKeys = [...visible.values()].some((v) => v.act === ACTION_COUNTER || v.act === ACTION_WAITING);
     if (!counterKeys && timer) {
       clearInterval(timer);
       timer = undefined;
+    }
+    const quotaKeys = [...visible.values()].some((v) => v.act === ACTION_QUOTA);
+    if (!quotaKeys && quotaTimer) {
+      clearInterval(quotaTimer);
+      quotaTimer = undefined;
     }
   } else if (event === "didReceiveSettings") {
     const v = visible.get(context);
@@ -209,6 +273,8 @@ ws.on("message", (raw) => {
     if (v && (v.act === ACTION_COUNTER || v.act === ACTION_WAITING)) {
       focusHerdr();
       refreshCounters();
+    } else if (v && v.act === ACTION_QUOTA) {
+      refreshQuota();
     }
   }
 });

@@ -18,6 +18,17 @@ Two signals, merged (see `src/plugin.js`):
 
 Polls every 4 s while the key is visible; pressing the key refreshes instantly.
 
+## Weekly Quota key (Mirabox StreamDock plugin)
+
+Shows the % of your weekly (7-day) Claude subscription quota used, green → amber
+(≥70%) → red (≥90%), with time until the window resets. No API calls or
+credentials: Claude Code passes `rate_limits` to the status-line hook on every
+render, and `~/.claude/hooks/rate-limits-statusline.sh` (registered as
+`statusLine` in `~/.claude/settings.json`) caches it to
+`~/.claude/rate-limits.json`. The key polls that file every 30 s (press to
+refresh) and shows `—` until a Claude Code session has rendered its status
+line; "stale" appears if there has been no Claude Code activity for 6 h.
+
 ## Install
 
 Requires the Elgato Stream Deck app (v6.5+). Then either:

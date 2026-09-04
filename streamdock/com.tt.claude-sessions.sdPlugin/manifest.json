@@ -1,6 +1,6 @@
 {
 	"Name": "Claude Sessions",
-	"Version": "0.2.0",
+	"Version": "0.3.0",
 	"Author": "tt",
 	"Description": "Shows how many local Claude Code sessions are actively working (herdr agent states + transcript activity).",
 	"SDKVersion": 1,
@@ -27,7 +27,9 @@
 			"Name": "Active Sessions",
 			"Tooltip": "Number of Claude Code sessions actively working; red when one is blocked on input.",
 			"Icon": "static/icon.svg",
-			"Controllers": ["Keypad"],
+			"Controllers": [
+				"Keypad"
+			],
 			"SupportedInMultiActions": false,
 			"States": [
 				{
@@ -41,7 +43,9 @@
 			"Name": "Ping Latency",
 			"Tooltip": "Average ping latency to a configured IP over the last 15 seconds.",
 			"Icon": "static/icon-latency.svg",
-			"Controllers": ["Keypad"],
+			"Controllers": [
+				"Keypad"
+			],
 			"SupportedInMultiActions": false,
 			"PropertyInspectorPath": "pi/latency.html",
 			"States": [
@@ -54,13 +58,31 @@
 		{
 			"UUID": "com.tt.claude-sessions.waiting",
 			"Name": "Waiting for Input",
-			"Tooltip": "Number of Claude agents blocked on a permission prompt or question — waiting for you.",
+			"Tooltip": "Number of Claude agents blocked on a permission prompt or question \u2014 waiting for you.",
 			"Icon": "static/icon-waiting.svg",
-			"Controllers": ["Keypad"],
+			"Controllers": [
+				"Keypad"
+			],
 			"SupportedInMultiActions": false,
 			"States": [
 				{
 					"Image": "static/key-waiting.svg",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"UUID": "com.tt.claude-sessions.quota",
+			"Name": "Weekly Quota",
+			"Tooltip": "Percent of the weekly Claude subscription quota used (from Claude Code's status-line rate_limits).",
+			"Icon": "static/icon-quota.svg",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "static/key-quota.svg",
 					"TitleAlignment": "middle"
 				}
 			]
